@@ -1,6 +1,8 @@
 #import "FFWorseQuery.h"
 #import "FFWorseQueryPolicy.h"
-#import "worse_query/worse_query.h"
+#import "vendor/worse_query/worse_query.h"
+#import "vendor/wq_backend/WQAccess.h"
+#import "vendor/wq_backend/WQLaunchServices.h"
 #import <dlfcn.h>
 #import <objc/message.h>
 #import <sys/sysctl.h>
@@ -47,14 +49,14 @@ static NSArray<NSString *> *FFWQAppGroups(void) {
                 BOOL hasDefaultGroup = NO;
                 for (id group in (__bridge NSArray *)value) {
                     if ([group isKindOfClass:NSString.class] && [group hasPrefix:@"group."]) {
-                        if ([group isEqualToString:@"group.com.justplayff.external"]) {
+                        if ([group isEqualToString:@"group.com.justplayff.app"]) {
                             hasDefaultGroup = YES;
                         } else {
                             [groups addObject:group];
                         }
                     }
                 }
-                if (hasDefaultGroup) [groups addObject:@"group.com.justplayff.external"];
+                if (hasDefaultGroup) [groups addObject:@"group.com.justplayff.app"];
             }
             CFRelease(value);
         }
@@ -120,6 +122,11 @@ BOOL FFWorseQueryPrepare(void) {
             FFWQGroup = group;
             FFWQLibrary = library;
             FFWQFailure = nil;
+            wq_set_container_list_provider(wq_ls_container_paths);
+            wq_set_container_label_resolver(wq_bundle_id_for_container);
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+                if (!wq_display_names_loaded()) wq_load_display_names();
+            });
             return YES;
         }
         FFWQFailure = [NSString stringWithFormat:@"worse_query needs a provisioned App Group (g=%lu nil=%d mk=%d). Enable App Groups when signing.", (unsigned long)allGroups.count, nilCount, mkErrCount];
@@ -185,32 +192,28 @@ int64_t FFWorseQueryGrantPath(NSString *rawPath, BOOL allowMissing) {
             worse_query_release(cached.longLongValue);
             [FFWQHandles removeObjectForKey:path];
         }
-        // Reuse a recursive grant when the ancestor (or descendant) is openable.
+        // Use WQFiles-main 27.2.1 WQAccess backend (safe Caches swap + recovery + 192-grant LRU).
+        NSString *grantTarget = path;
+        if (allowMissing && !FFWQPathExists(grantTarget)) {
+            NSString *probe = [grantTarget stringByDeletingLastPathComponent];
+            while (probe.length > 1 && !FFWQPathExists(probe)) {
+                probe = [probe stringByDeletingLastPathComponent];
+            }
+            if (probe.length > 1) grantTarget = probe;
+        }
+        if (wq_grant(grantTarget)) {
+            FFWQActive = FFWQActive || FFWQCanOpen(grantTarget);
+            FFWQHandles[path] = @(0);
+            return 0;
+        }
+        // Fallback to direct ancestor grant if already openable.
         for (NSString *ancestor in FFWQHandles) {
             if ([path hasPrefix:[ancestor stringByAppendingString:@"/"]] &&
                 (FFWQCanOpen(path) || (allowMissing && FFWQCanOpen(ancestor))))
                 return FFWQHandles[ancestor].longLongValue;
         }
-        BOOL alternate = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26;
-        int64_t handle = FFWQQueryPreservingCaches(path, alternate, allowMissing);
-        if (handle >= 0 && FFWQPathExists(path) && !FFWQCanOpen(path)) {
-            worse_query_release(handle);
-            handle = -8;
-        }
-        if (handle < 0 && handle != -1 && handle != -2 && handle != -9) {
-            handle = FFWQQueryPreservingCaches(path, !alternate, allowMissing);
-            if (handle >= 0 && FFWQPathExists(path) && !FFWQCanOpen(path)) {
-                worse_query_release(handle);
-                handle = -8;
-            }
-        }
-        if (handle >= 0) {
-            FFWQHandles[path] = @(handle);
-            FFWQActive = FFWQActive || FFWQCanOpen(path);
-        } else if (handle != -9) {
-            FFWQFailure = [NSString stringWithFormat:@"worse_query could not grant this path (code %lld). Target access must pass the read/write check before Apply.", (long long)handle];
-        }
-        return handle;
+        FFWQFailure = @"WQAccess (27.2.1) could not grant this path. Ensure App Group entitlement is enabled when signing.";
+        return -1;
     } @finally {
         [FFWQLock unlock];
     }
@@ -267,15 +270,47 @@ NSString *FFWorseQueryDataContainerCandidate(NSString *identifier) {
     });
     Class proxyClass = NSClassFromString(@"LSApplicationProxy");
     SEL lookup = NSSelectorFromString(@"applicationProxyForIdentifier:");
-    if (![proxyClass respondsToSelector:lookup]) return nil;
-    id proxy = ((id (*)(id, SEL, id))objc_msgSend)(proxyClass, lookup, identifier);
-    SEL dataURL = NSSelectorFromString(@"dataContainerURL");
-    if (![proxy respondsToSelector:dataURL]) return nil;
-    id value = ((id (*)(id, SEL))objc_msgSend)(proxy, dataURL);
-    if (![value isKindOfClass:NSURL.class] || ![(NSURL *)value isFileURL]) return nil;
-    NSString *path = [(NSURL *)value path].stringByStandardizingPath;
-    if ([path hasPrefix:@"/var/"]) path = [@"/private" stringByAppendingString:path];
-    if (![path.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Data/Application"] ||
-        ![[NSUUID alloc] initWithUUIDString:path.lastPathComponent]) return nil;
-    return path;
+    if ([proxyClass respondsToSelector:lookup]) {
+        id proxy = ((id (*)(id, SEL, id))objc_msgSend)(proxyClass, lookup, identifier);
+        SEL dataURL = NSSelectorFromString(@"dataContainerURL");
+        if ([proxy respondsToSelector:dataURL]) {
+            id value = ((id (*)(id, SEL))objc_msgSend)(proxy, dataURL);
+            if ([value isKindOfClass:NSURL.class] && [(NSURL *)value isFileURL]) {
+                NSString *path = [(NSURL *)value path].stringByStandardizingPath;
+                if ([path hasPrefix:@"/var/"]) path = [@"/private" stringByAppendingString:path];
+                if ([path.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Data/Application"] &&
+                    [[NSUUID alloc] initWithUUIDString:path.lastPathComponent]) {
+                    return path;
+                }
+            }
+        }
+    }
+    // iOS 27.2+ / 27.2.1 fallback: resolve container UUID from lsd CSStore2 database via WQLaunchServices.
+    static NSObject *lsDiscoverLock;
+    static dispatch_once_t lsOnce;
+    dispatch_once(&lsOnce, ^{ lsDiscoverLock = [NSObject new]; });
+    NSArray<NSString *> *lsPaths = wq_ls_container_paths(nil);
+    if (lsPaths.count < 2) {
+        @synchronized (lsDiscoverLock) {
+            lsPaths = wq_ls_container_paths(nil);
+            if (lsPaths.count < 2) {
+                NSString *store = wq_find_ls_store_fast();
+                if (store.length > 0) {
+                    lsPaths = wq_ls_container_paths(store);
+                }
+            }
+        }
+    }
+    for (NSString *p in lsPaths) {
+        NSString *bid = wq_bundle_id_for_container(p);
+        if (bid && [bid isEqualToString:identifier]) {
+            NSString *norm = p.stringByStandardizingPath;
+            if ([norm hasPrefix:@"/var/"]) norm = [@"/private" stringByAppendingString:norm];
+            if ([norm.stringByDeletingLastPathComponent isEqualToString:@"/private/var/mobile/Containers/Data/Application"] &&
+                [[NSUUID alloc] initWithUUIDString:norm.lastPathComponent]) {
+                return norm;
+            }
+        }
+    }
+    return nil;
 }
