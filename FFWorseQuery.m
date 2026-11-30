@@ -49,14 +49,14 @@ static NSArray<NSString *> *FFWQAppGroups(void) {
                 BOOL hasDefaultGroup = NO;
                 for (id group in (__bridge NSArray *)value) {
                     if ([group isKindOfClass:NSString.class] && [group hasPrefix:@"group."]) {
-                        if ([group isEqualToString:@"group.com.justplayff.app"]) {
+                        if ([group isEqualToString:@"group.com.zex.external"]) {
                             hasDefaultGroup = YES;
                         } else {
                             [groups addObject:group];
                         }
                     }
                 }
-                if (hasDefaultGroup) [groups addObject:@"group.com.justplayff.app"];
+                if (hasDefaultGroup) [groups addObject:@"group.com.zex.external"];
             }
             CFRelease(value);
         }
