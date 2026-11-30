@@ -4,7 +4,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.justplayff.external</string>
+    <string>com.justplayff.app</string>
     <key>CFBundleDisplayName</key>
     <string>JUST PLAY FF EXTERNAL</string>
     <key>CFBundleName</key>
@@ -66,5 +66,7 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
+    <key>FFWorseQueryAppGroup</key>
+    <string>group.com.justplayff.app</string>
 </dict>
 </plist>
