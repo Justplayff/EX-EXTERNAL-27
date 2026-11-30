@@ -12,7 +12,7 @@ compile_file() {
     echo "Compiling $src..."
     clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 -O2 -fvisibility=hidden -fobjc-arc -Wno-everything \
       -DFF_3105_MCM=1 \
-      -I. -Ivendor -I./vendor/worse_query \
+      -I. -Ivendor -I./vendor/worse_query -I./vendor/wq_backend \
       -c "$src" -o "$obj"
     OBJS+=("$obj")
 }
