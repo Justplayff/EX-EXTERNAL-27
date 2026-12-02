@@ -53,6 +53,7 @@ cp AppIcon60x60@2x.png Payload/JUSTPLAYFFInjector.app/ 2>/dev/null || true
 cp AppIcon60x60@3x.png Payload/JUSTPLAYFFInjector.app/ 2>/dev/null || true
 cp AppIcon76x76@2x.png Payload/JUSTPLAYFFInjector.app/ 2>/dev/null || true
 cp AppIcon83.5x83.5@2x.png Payload/JUSTPLAYFFInjector.app/ 2>/dev/null || true
+cp "just play ff_logo.png" Payload/JUSTPLAYFFInjector.app/ 2>/dev/null || true
 
 if command -v ldid &> /dev/null; then
     if [ -f entitlements.plist ]; then
