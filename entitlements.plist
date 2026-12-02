@@ -4,7 +4,7 @@
 <dict>
     <key>com.apple.security.application-groups</key>
     <array>
-        <string>group.com.zex.external</string>
+        <string>group.com.justplayff.app</string>
     </array>
 </dict>
 </plist>
