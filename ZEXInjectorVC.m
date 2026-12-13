@@ -583,7 +583,7 @@ static BOOL ZXExtractZipFile(NSString *zipPath, NSString *destDir) {
         c.notice=[j[@"notice"] isKindOfClass:NSString.class] ? j[@"notice"] : @"";
         c.notifications=[j[@"notifications"] isKindOfClass:NSArray.class] ? j[@"notifications"] : @[];
         c.maintMsg=j[@"maintenanceMessage"]?:j[@"message"]?:@"ipa is on maintenance wait for fix";
-        c.officialChannel=j[@"officialChannel"]?:j[@"telegram"]?:@"https://whatsapp.com/channel/0029Vb7UASL3bbV7CzGzUb04";
+        c.officialChannel=j[@"officialChannel"]?:j[@"telegram"]?:@"https://chat.whatsapp.com/EYgzQparZW5Ew7o4G1zTi4?s=cl&p=i&iam=2";
         c.opt1Locked=[j[@"option1Locked"]boolValue];
         c.opt2Locked=[j[@"option2Locked"]boolValue];
         c.opt3Locked=[j[@"option3Locked"]boolValue];
@@ -3546,7 +3546,7 @@ static NSString *ZXFindContainerForMode(NSString *gameId, NSString *mode, NSStri
 }
 -(void)tabTap:(UIButton*)b{[self switchTab:b.tag];}
 -(void)openTG{
-    NSString*u = @"https://whatsapp.com/channel/0029Vb7UASL3bbV7CzGzUb04";
+    NSString*u = @"https://chat.whatsapp.com/EYgzQparZW5Ew7o4G1zTi4?s=cl&p=i&iam=2";
     [[UIApplication sharedApplication]openURL:[NSURL URLWithString:u] options:@{} completionHandler:nil];
 }
 -(void)showSettingsInfo{
@@ -4496,7 +4496,7 @@ static void ZXShowTopBannerNotification(NSString *title, NSString *body) {
 }
 
 -(void)channelTap {
-    NSString *urlStr = self.channelUrl.length ? self.channelUrl : @"https://whatsapp.com/channel/0029Vb7UASL3bbV7CzGzUb04";
+    NSString *urlStr = self.channelUrl.length ? self.channelUrl : @"https://chat.whatsapp.com/EYgzQparZW5Ew7o4G1zTi4?s=cl&p=i&iam=2";
     NSURL *url = [NSURL URLWithString:urlStr];
     if (url) {
         [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
