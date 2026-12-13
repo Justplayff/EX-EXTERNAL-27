@@ -1799,7 +1799,7 @@ static void ZXParseCSStoreFileForGames(NSString *fullPath) {
     NSData *data = [NSData dataWithContentsOfFile:fullPath options:NSDataReadingMappedIfSafe error:nil];
     if (!data.length || data.length > 64 * 1024 * 1024) return;
     NSData *appPrefix = [@"Containers/Data/Application/" dataUsingEncoding:NSUTF8StringEncoding];
-    for (NSString *gid in @[@"com.dts.freefireth", @"com.dts.freefiremax"]) {
+    for (NSString *gid in @[@"com.dts.freefireth", @"com.dts.freefiremax", @"com.dts.freefire", @"com.dts.freefireth.max", @"com.dts.freefire.max", @"com.dts.freefire.global", @"com.dts.freefire.in", @"com.dts.freefire.br"]) {
         if (ZXFoundContainers[gid]) continue;
         NSData *needle = [gid dataUsingEncoding:NSUTF8StringEncoding];
         NSUInteger pos = 0;
